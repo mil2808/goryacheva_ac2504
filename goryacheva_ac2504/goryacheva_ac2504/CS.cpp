@@ -2,11 +2,11 @@
 #include "utils.h"
 using namespace std;
 
-int CS::next_id = 1;     // нумерация станций начинается с 1
+int CS::next_id = 1;
 
 void CS::input()
 {
-    id = next_id++;      // берём свободный номер и сдвигаем счётчик
+    id = next_id++;    
     name = inputstring("Name: ");
     amount_ws = inputint("Total number of shops: ", 1);
     amount_ws_in_prog = inputint("Shops working now: ", 0);
@@ -72,5 +72,6 @@ bool CS::load(istream& in)
     in >> amount_ws >> amount_ws_in_prog;
     in.ignore(1000, '\n');
     getline(in, class_cs);
+    if (id >= next_id) next_id = id + 1;   
     return !in.fail();
 }

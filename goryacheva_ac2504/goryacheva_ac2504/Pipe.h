@@ -5,7 +5,7 @@
 class Pipe
 {
 private:
-    static int next_id;   // общий счётчик для всех труб: следующий свободный id
+    static int next_id;  
 
     int id = 0;
     std::string name;
@@ -14,7 +14,7 @@ private:
     bool repair = false;
 
 public:
-    void input();         // id теперь создаётся внутри класса
+    void input();
     void show() const;
     void save(std::ostream& out) const;
     bool load(std::istream& in);
@@ -24,7 +24,5 @@ public:
     bool isRepair() const { return repair; }
     void setRepair(bool value) { repair = value; }
 
-    // нужны для сохранения и загрузки счётчика
-    static int getNextId() { return next_id; }
-    static void setNextId(int value) { next_id = value; }
+    static int getNextId() { return next_id; }  
 };

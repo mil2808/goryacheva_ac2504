@@ -2,11 +2,11 @@
 #include "utils.h"
 using namespace std;
 
-int Pipe::next_id = 1;   // нумерация труб начинается с 1
+int Pipe::next_id = 1;
 
 void Pipe::input()
 {
-    id = next_id++;      // берём свободный номер и сдвигаем счётчик
+    id = next_id++;     
     name = inputstring("Name: ");
     length = inputdouble("Length in km: ");
     diam = inputint("Diameter in mm: ", 1);
@@ -37,5 +37,6 @@ bool Pipe::load(istream& in)
     in.ignore(1000, '\n');
     getline(in, name);
     in >> length >> diam >> repair;
+    if (id >= next_id) next_id = id + 1;
     return !in.fail();
 }

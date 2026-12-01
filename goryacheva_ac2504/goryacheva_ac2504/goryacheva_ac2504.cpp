@@ -2,6 +2,7 @@
 #include <fstream>
 #include <unordered_map>
 #include <set>
+#include <utility>
 #include "Pipe.h"
 #include "CS.h"
 #include "utils.h"
@@ -23,12 +24,14 @@ void showallpipes(const unordered_map<int, Pipe>& pipes)
         cout << "No pipes yet.\n";
         return;
     }
-    for (const auto& item : pipes) item.second.show();
+    for (const auto& item : pipes)
+        item.second.show();
 }
 
 void showpipes(const unordered_map<int, Pipe>& pipes, const set<int>& ids)
 {
-    for (int id : ids) pipes.at(id).show();
+    for (int id : ids)
+        pipes.at(id).show();
 }
 
 int choosepipe(const unordered_map<int, Pipe>& pipes)
@@ -40,7 +43,7 @@ int choosepipe(const unordered_map<int, Pipe>& pipes)
     }
     showallpipes(pipes);
     int id = inputint("Enter pipe id: ", 1);
-    if (pipes.find(id) == pipes.end())
+    if (!pipes.contains(id))
     {
         cout << "Pipe with this id not found.\n";
         return -1;
@@ -74,30 +77,35 @@ set<int> allpipes(const unordered_map<int, Pipe>& pipes)
     return ids;
 }
 
-// --- Шаблон фильтрации (как в коде про студентов) ---
+template<typename Obj, typename T>
+using Filter = bool(*)(const Obj& obj, T param);
 
-// Тип "функция-проверка": принимает трубу и параметр, отвечает да/нет
-template<typename T>
-using Filter = bool(*)(const Pipe& p, T param);
-
-// Проверка 1: название содержит введённый текст
 bool CheckByName(const Pipe& p, string param)
 {
     return p.getName().find(param) != string::npos;
 }
 
-// Проверка 2: статус ремонта совпадает с нужным
 bool CheckByRepair(const Pipe& p, bool param)
 {
     return p.isRepair() == param;
 }
 
-// Общий поиск: возвращает id всех труб, которые прошли проверку f
-template<typename T>
-set<int> FindPipesByFilter(const unordered_map<int, Pipe>& pipes, Filter<T> f, T param)
+bool CheckCSByName(const CS& cs, string param)
+{
+    return cs.getName().find(param) != string::npos;
+}
+
+bool CheckCSByPercent(const CS& cs, pair<int, int> range)
+{
+    double percent = cs.unusedPercent();
+    return percent >= range.first && percent <= range.second;
+}
+
+template<typename Obj, typename T>
+set<int> FindByFilter(const unordered_map<int, Obj>& objs, Filter<Obj, T> f, T param)
 {
     set<int> ids;
-    for (const auto& item : pipes)
+    for (const auto& item : objs)
         if (f(item.second, param)) ids.insert(item.first);
     return ids;
 }
@@ -109,8 +117,8 @@ void searchpipes(const unordered_map<int, Pipe>& pipes)
     int choice = inputint("Choice: ", 1);
 
     set<int> ids;
-    if (choice == 1) ids = FindPipesByFilter(pipes, CheckByName, inputstring("Name (or part of name): "));
-    else if (choice == 2) ids = FindPipesByFilter(pipes, CheckByRepair, inputyesno("Search pipes in repair?"));
+    if (choice == 1) ids = FindByFilter(pipes, CheckByName, inputstring("Name (or part of name): "));
+    else if (choice == 2) ids = FindByFilter(pipes, CheckByRepair, inputyesno("Search pipes in repair?"));
     else
     {
         cout << "Wrong choice.\n";
@@ -130,8 +138,8 @@ set<int> selectpipes(const unordered_map<int, Pipe>& pipes)
 
     set<int> ids;
     if (filter == 1) ids = allpipes(pipes);
-    else if (filter == 2) ids = FindPipesByFilter(pipes, CheckByName, inputstring("Name (or part of name): "));
-    else if (filter == 3) ids = FindPipesByFilter(pipes, CheckByRepair, inputyesno("Pipes in repair?"));
+    else if (filter == 2) ids = FindByFilter(pipes, CheckByName, inputstring("Name (or part of name): "));
+    else if (filter == 3) ids = FindByFilter(pipes, CheckByRepair, inputyesno("Pipes in repair?"));
     else
     {
         cout << "Wrong choice.\n";
@@ -249,11 +257,11 @@ void loadpipes(unordered_map<int, Pipe>& pipes)
         return;
     }
 
-    int new_next_id = 0;
+    int file_next_id = 0;   
     int count = 0;
     unordered_map<int, Pipe> new_pipes;
 
-    file >> new_next_id >> count;
+    file >> file_next_id >> count;
     for (int i = 0; i < count && file; i++)
     {
         Pipe p;
@@ -268,7 +276,6 @@ void loadpipes(unordered_map<int, Pipe>& pipes)
     }
 
     pipes = new_pipes;
-    Pipe::setNextId(new_next_id);
     cout << "Pipes loaded from " << file_name << "\n";
 }
 
@@ -293,7 +300,8 @@ void showallcs(const unordered_map<int, CS>& stations)
 
 void showcs(const unordered_map<int, CS>& stations, const set<int>& ids)
 {
-    for (int id : ids) stations.at(id).show();
+    for (int id : ids)
+        stations.at(id).show();
 }
 
 int choosecs(const unordered_map<int, CS>& stations)
@@ -305,7 +313,7 @@ int choosecs(const unordered_map<int, CS>& stations)
     }
     showallcs(stations);
     int id = inputint("Enter CS id: ", 1);
-    if (stations.find(id) == stations.end())
+    if (!stations.contains(id))
     {
         cout << "CS with this id not found.\n";
         return -1;
@@ -345,25 +353,6 @@ void deletecs(unordered_map<int, CS>& stations)
     cout << "CS deleted.\n";
 }
 
-set<int> csbyname(const unordered_map<int, CS>& stations, const string& name)
-{
-    set<int> ids;
-    for (const auto& item : stations)
-        if (item.second.getName().find(name) != string::npos) ids.insert(item.first);
-    return ids;
-}
-
-set<int> csbypercent(const unordered_map<int, CS>& stations, int from, int to)
-{
-    set<int> ids;
-    for (const auto& item : stations)
-    {
-        double percent = item.second.unusedPercent();
-        if (percent >= from && percent <= to) ids.insert(item.first);
-    }
-    return ids;
-}
-
 void searchcs(const unordered_map<int, CS>& stations)
 {
     cout << "1. Search by name\n";
@@ -371,12 +360,12 @@ void searchcs(const unordered_map<int, CS>& stations)
     int choice = inputint("Choice: ", 1);
 
     set<int> ids;
-    if (choice == 1) ids = csbyname(stations, inputstring("Name (or part of name): "));
+    if (choice == 1) ids = FindByFilter(stations, CheckCSByName, inputstring("Name (or part of name): "));
     else if (choice == 2)
     {
         int from = inputpercent("Percent of unused shops from (0-100): ", 0);
         int to = inputpercent("Percent of unused shops to (" + to_string(from) + "-100): ", from);
-        ids = csbypercent(stations, from, to);
+        ids = FindByFilter(stations, CheckCSByPercent, make_pair(from, to));
     }
     else
     {
@@ -419,11 +408,11 @@ void loadcs(unordered_map<int, CS>& stations)
         return;
     }
 
-    int new_next_id = 0;
+    int file_next_id = 0;   
     int count = 0;
     unordered_map<int, CS> new_stations;
 
-    file >> new_next_id >> count;
+    file >> file_next_id >> count;
     for (int i = 0; i < count && file; i++)
     {
         CS cs;
@@ -438,9 +427,9 @@ void loadcs(unordered_map<int, CS>& stations)
     }
 
     stations = new_stations;
-    CS::setNextId(new_next_id);
     cout << "CS loaded from " << file_name << "\n";
 }
+
 void menu()
 {
     cout << "1. add pipe\n";
