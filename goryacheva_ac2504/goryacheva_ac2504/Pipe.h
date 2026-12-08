@@ -5,7 +5,7 @@
 class Pipe
 {
 private:
-    static int next_id;  
+    static int next_id;
 
     int id = 0;
     std::string name;
@@ -33,7 +33,7 @@ public:
     void connect(int from, int to) { in_cs = from; out_cs = to; }
     void disconnect() { in_cs = 0; out_cs = 0; }
 
-    static int getNextId() { return next_id; }  
+    static int getNextId() { return next_id; }
     static bool isValidDiam(int value);
     static int inputDiam();
 };
