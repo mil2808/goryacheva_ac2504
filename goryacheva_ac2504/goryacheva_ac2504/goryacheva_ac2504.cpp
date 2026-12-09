@@ -1,483 +1,55 @@
 ﻿#include <iostream>
-#include <fstream>
-#include <unordered_map>
-#include <set>
-#include <utility>
-#include "Pipe.h"
-#include "CS.h"
+#include "GTS.h"
 #include "utils.h"
 using namespace std;
 
-void addpipe(unordered_map<int, Pipe>& pipes)
-{
-    cout << "\nEnter pipe data:\n";
-    Pipe p;
-    p.input();
-    pipes.emplace(p.getId(), p);
-    cout << "Pipe added. Id = " << p.getId() << "\n";
-}
-
-void showallpipes(const unordered_map<int, Pipe>& pipes)
-{
-    if (pipes.empty())
-    {
-        cout << "No pipes yet.\n";
-        return;
-    }
-    for (const auto& item : pipes)
-        item.second.show();
-}
-
-void showpipes(const unordered_map<int, Pipe>& pipes, const set<int>& ids)
-{
-    for (int id : ids)
-        pipes.at(id).show();
-}
-
-int choosepipe(const unordered_map<int, Pipe>& pipes)
-{
-    if (pipes.empty())
-    {
-        cout << "No pipes yet.\n";
-        return -1;
-    }
-    showallpipes(pipes);
-    int id = inputint("Enter pipe id: ", 1);
-    if (!pipes.contains(id))
-    {
-        cout << "Pipe with this id not found.\n";
-        return -1;
-    }
-    return id;
-}
-
-void editpipe(unordered_map<int, Pipe>& pipes)
-{
-    int id = choosepipe(pipes);
-    if (id == -1) return;
-
-    cout << "Now in repair: " << (pipes.at(id).isRepair() ? "yes" : "no") << "\n";
-    pipes.at(id).setRepair(inputyesno("Set to repair"));
-    cout << "Done \n";
-}
-
-void deletepipe(unordered_map<int, Pipe>& pipes)
-{
-    int id = choosepipe(pipes);
-    if (id == -1) return;
-
-    pipes.erase(id);
-    cout << "Pipe deleted.\n";
-}
-
-set<int> allpipes(const unordered_map<int, Pipe>& pipes)
-{
-    set<int> ids;
-    for (const auto& item : pipes) ids.insert(item.first);
-    return ids;
-}
-
-template<typename Obj, typename T>
-using Filter = bool(*)(const Obj& obj, T param);
-
-bool CheckByName(const Pipe& p, string param)
-{
-    return p.getName().find(param) != string::npos;
-}
-
-bool CheckByRepair(const Pipe& p, bool param)
-{
-    return p.isRepair() == param;
-}
-
-bool CheckCSByName(const CS& cs, string param)
-{
-    return cs.getName().find(param) != string::npos;
-}
-
-bool CheckCSByPercent(const CS& cs, pair<int, int> range)
-{
-    double percent = cs.unusedPercent();
-    return percent >= range.first && percent <= range.second;
-}
-
-template<typename Obj, typename T>
-set<int> FindByFilter(const unordered_map<int, Obj>& objs, Filter<Obj, T> f, T param)
-{
-    set<int> ids;
-    for (const auto& item : objs)
-        if (f(item.second, param)) ids.insert(item.first);
-    return ids;
-}
-
-void searchpipes(const unordered_map<int, Pipe>& pipes)
-{
-    cout << "1. Search by name\n";
-    cout << "2. Search by repair status\n";
-    int choice = inputint("Choice: ", 1);
-
-    set<int> ids;
-    if (choice == 1) ids = FindByFilter(pipes, CheckByName, inputstring("Name (or part of name): "));
-    else if (choice == 2) ids = FindByFilter(pipes, CheckByRepair, inputyesno("Search pipes in repair?"));
-    else
-    {
-        cout << "Wrong choice.\n";
-        return;
-    }
-
-    if (ids.empty()) cout << "Nothing found.\n";
-    else showpipes(pipes, ids);
-}
-
-set<int> selectpipes(const unordered_map<int, Pipe>& pipes)
-{
-    cout << "1. All pipes\n";
-    cout << "2. Pipes by name\n";
-    cout << "3. Pipes by repair status\n";
-    int filter = inputint("Choice: ", 1);
-
-    set<int> ids;
-    if (filter == 1) ids = allpipes(pipes);
-    else if (filter == 2) ids = FindByFilter(pipes, CheckByName, inputstring("Name (or part of name): "));
-    else if (filter == 3) ids = FindByFilter(pipes, CheckByRepair, inputyesno("Pipes in repair?"));
-    else
-    {
-        cout << "Wrong choice.\n";
-        return ids;
-    }
-
-    if (ids.empty())
-    {
-        cout << "Nothing found.\n";
-    }
-    return ids;
-}
-
-set<int> choosesubset(const unordered_map<int, Pipe>& pipes, const set<int>& ids)
-{
-    cout << "1. Process all of them\n";
-    cout << "2. Choose one by one\n";
-    int mode = inputint("Choice: ", 1);
-
-    if (mode == 1) return ids;
-
-    set<int> chosen;
-    if (mode != 2)
-    {
-        cout << "Wrong choice.\n";
-        return chosen;
-    }
-
-    for (int id : ids)
-    {
-        pipes.at(id).show();
-        if (inputyesno("Process this pipe?")) chosen.insert(id);
-    }
-    if (chosen.empty())
-    {
-        cout << "Nothing selected.\n";
-    }
-    return chosen;
-}
-
-void changerepair(unordered_map<int, Pipe>& pipes, const set<int>& ids)
-{
-    bool new_repair = inputyesno("Set repair to");
-    for (int id : ids)
-    {
-        pipes.at(id).setRepair(new_repair);
-    }
-    cout << "Done. Pipes changed: " << ids.size() << "\n";
-}
-
-void deletepipes(unordered_map<int, Pipe>& pipes, const set<int>& ids)
-{
-    for (int id : ids)
-    {
-        pipes.erase(id);
-    }
-    cout << "Done. Pipes deleted: " << ids.size() << "\n";
-}
-
-void batchpipes(unordered_map<int, Pipe>& pipes)
-{
-    if (pipes.empty())
-    {
-        cout << "No pipes yet.\n";
-        return;
-    }
-
-    set<int> found = selectpipes(pipes);
-    if (found.empty()) return;
-
-    set<int> chosen = choosesubset(pipes, found);
-    if (chosen.empty()) return;
-
-    cout << "1. Change repair status\n";
-    cout << "2. Delete\n";
-    int action = inputint("Choice: ", 1);
-
-    if (action == 1) changerepair(pipes, chosen);
-    else if (action == 2) deletepipes(pipes, chosen);
-    else
-    {
-        cout << "Wrong choice.\n";
-        return;
-    }
-}
-
-void savepipes(const unordered_map<int, Pipe>& pipes)
-{
-    if (pipes.empty())
-    {
-        cout << "No pipe to save.\n";
-        return;
-    }
-    string file_name = inputstring("File name to save pipes: ");
-    ofstream file(file_name);
-    if (!file)
-    {
-        cout << "Cannot open file for writing.\n";
-        return;
-    }
-    file << Pipe::getNextId() << "\n";
-    file << pipes.size() << "\n";
-    for (const auto& item : pipes) item.second.save(file);
-
-    cout << "Pipes saved to " << file_name << "\n";
-}
-
-void loadpipes(unordered_map<int, Pipe>& pipes)
-{
-    string file_name = inputstring("File name to load pipes: ");
-    ifstream file(file_name);
-    if (!file)
-    {
-        cout << "File " << file_name << " not found.\n";
-        return;
-    }
-
-    int file_next_id = 0;   
-    int count = 0;
-    unordered_map<int, Pipe> new_pipes;
-
-    file >> file_next_id >> count;
-    for (int i = 0; i < count && file; i++)
-    {
-        Pipe p;
-        if (!p.load(file)) break;
-        new_pipes.emplace(p.getId(), p);
-    }
-
-    if (file.fail() || (int)new_pipes.size() != count)
-    {
-        cout << "File is damaged or has wrong format.\n";
-        return;
-    }
-
-    pipes = new_pipes;
-    cout << "Pipes loaded from " << file_name << "\n";
-}
-
-void addcs(unordered_map<int, CS>& stations)
-{
-    cout << "Enter cs data: \n";
-    CS cs;
-    cs.input();
-    stations.emplace(cs.getId(), cs);
-    cout << "CS added. Id = " << cs.getId() << "\n";
-}
-
-void showallcs(const unordered_map<int, CS>& stations)
-{
-    if (stations.empty())
-    {
-        cout << "No CS yet.\n";
-        return;
-    }
-    for (const auto& item : stations) item.second.show();
-}
-
-void showcs(const unordered_map<int, CS>& stations, const set<int>& ids)
-{
-    for (int id : ids)
-        stations.at(id).show();
-}
-
-int choosecs(const unordered_map<int, CS>& stations)
-{
-    if (stations.empty())
-    {
-        cout << "No CS yet.\n";
-        return -1;
-    }
-    showallcs(stations);
-    int id = inputint("Enter CS id: ", 1);
-    if (!stations.contains(id))
-    {
-        cout << "CS with this id not found.\n";
-        return -1;
-    }
-    return id;
-}
-
-void editcs(unordered_map<int, CS>& stations)
-{
-    int id = choosecs(stations);
-    if (id == -1) return;
-
-    cout << "1. Start a shop\n";
-    cout << "2. Stop a shop\n";
-    int choice = inputint("Choice: ", 1);
-
-    if (choice == 1)
-    {
-        stations.at(id).startShop();
-    }
-    else if (choice == 2)
-    {
-        stations.at(id).stopShop();
-    }
-    else
-    {
-        cout << "Wrong choice.\n";
-    }
-}
-
-void deletecs(unordered_map<int, CS>& stations)
-{
-    int id = choosecs(stations);
-    if (id == -1) return;
-
-    stations.erase(id);
-    cout << "CS deleted.\n";
-}
-
-void searchcs(const unordered_map<int, CS>& stations)
-{
-    cout << "1. Search by name\n";
-    cout << "2. Search by percent of unused shops\n";
-    int choice = inputint("Choice: ", 1);
-
-    set<int> ids;
-    if (choice == 1) ids = FindByFilter(stations, CheckCSByName, inputstring("Name (or part of name): "));
-    else if (choice == 2)
-    {
-        int from = inputpercent("Percent of unused shops from (0-100): ", 0);
-        int to = inputpercent("Percent of unused shops to (" + to_string(from) + "-100): ", from);
-        ids = FindByFilter(stations, CheckCSByPercent, make_pair(from, to));
-    }
-    else
-    {
-        cout << "Wrong choice.\n";
-        return;
-    }
-
-    if (ids.empty()) cout << "Nothing found.\n";
-    else showcs(stations, ids);
-}
-
-void savecs(const unordered_map<int, CS>& stations)
-{
-    if (stations.empty())
-    {
-        cout << "No CS to save.\n";
-        return;
-    }
-    string file_name = inputstring("File name to save CS: ");
-    ofstream file(file_name);
-    if (!file)
-    {
-        cout << "Cannot open file for writing.\n";
-        return;
-    }
-    file << CS::getNextId() << "\n";
-    file << stations.size() << "\n";
-    for (const auto& item : stations) item.second.save(file);
-
-    cout << "CS saved to " << file_name << "\n";
-}
-
-void loadcs(unordered_map<int, CS>& stations)
-{
-    string file_name = inputstring("File name to load CS: ");
-    ifstream file(file_name);
-    if (!file)
-    {
-        cout << "File " << file_name << " not found.\n";
-        return;
-    }
-
-    int file_next_id = 0;   
-    int count = 0;
-    unordered_map<int, CS> new_stations;
-
-    file >> file_next_id >> count;
-    for (int i = 0; i < count && file; i++)
-    {
-        CS cs;
-        if (!cs.load(file)) break;
-        new_stations.emplace(cs.getId(), cs);
-    }
-
-    if (file.fail() || (int)new_stations.size() != count)
-    {
-        cout << "File is damaged or has wrong format.\n";
-        return;
-    }
-
-    stations = new_stations;
-    cout << "CS loaded from " << file_name << "\n";
-}
-
 void menu()
 {
-    cout << "1. add pipe\n";
+    cout << "\n1. add pipe\n";
     cout << "2. add cs\n";
     cout << "3. view all objects\n";
     cout << "4. edit pipe\n";
     cout << "5. edit cs\n";
-    cout << "6. save pipe\n";
-    cout << "7. save cs\n";
-    cout << "8. load pipe\n";
-    cout << "9. load cs\n";
-    cout << "10. delete pipe\n";
-    cout << "11. delete cs\n";
-    cout << "12. search pipes\n";
-    cout << "13. search cs\n";
-    cout << "14. batch edit pipes\n";
+    cout << "6. delete pipe\n";
+    cout << "7. delete cs\n";
+    cout << "8. search pipes\n";
+    cout << "9. search cs\n";
+    cout << "10. batch edit pipes\n";
+    cout << "11. connect cs by pipe\n";
+    cout << "12. disconnect pipe\n";
+    cout << "13. show network\n";
+    cout << "14. topological sort\n";
+    cout << "15. save\n";
+    cout << "16. load\n";
     cout << "0. exit\n";
 }
 
 int main()
 {
-    unordered_map<int, Pipe> pipes;
-    unordered_map<int, CS> stations;
-    int option;
+    GTS gts;
 
     while (true)
     {
         menu();
-        option = inputint("\nSelect one of the menu items: ", 0);
+        int option = inputint("\nSelect one of the menu items: ", 0);
 
-        if (option == 1) addpipe(pipes);
-        else if (option == 2) addcs(stations);
-        else if (option == 3) { showallpipes(pipes); showallcs(stations); }
-        else if (option == 4) editpipe(pipes);
-        else if (option == 5) editcs(stations);
-        else if (option == 6) savepipes(pipes);
-        else if (option == 7) savecs(stations);
-        else if (option == 8) loadpipes(pipes);
-        else if (option == 9) loadcs(stations);
-        else if (option == 10) deletepipe(pipes);
-        else if (option == 11) deletecs(stations);
-        else if (option == 12) searchpipes(pipes);
-        else if (option == 13) searchcs(stations);
-        else if (option == 14) batchpipes(pipes);
-        else if (option == 0)
-        {
-            break;
-        }
+        if (option == 1) gts.addPipe();
+        else if (option == 2) gts.addCS();
+        else if (option == 3) gts.showAll();
+        else if (option == 4) gts.editPipe();
+        else if (option == 5) gts.editCS();
+        else if (option == 6) gts.deletePipe();
+        else if (option == 7) gts.deleteCS();
+        else if (option == 8) gts.searchPipes();
+        else if (option == 9) gts.searchCS();
+        else if (option == 10) gts.batchPipes();
+        else if (option == 11) gts.connect();
+        else if (option == 12) gts.disconnectPipe();
+        else if (option == 13) gts.showNetwork();
+        else if (option == 14) gts.topologicalSort();
+        else if (option == 15) gts.save();
+        else if (option == 16) gts.load();
+        else if (option == 0) break;
         else cout << "Wrong menu item.\n";
     }
     return 0;

@@ -4,7 +4,8 @@
 #include <vector>
 #include "Pipe.h"
 #include "CS.h"
-class gts
+
+class GTS
 {
 private:
     std::unordered_map<int, Pipe> pipes;
@@ -15,10 +16,8 @@ private:
     void showPipes(const std::set<int>& ids) const;
     void showCS(const std::set<int>& ids) const;
 
-    void showAllPipes() const;
-    void showAllCS() const;
-    void showPipes(const std::set<int>& ids) const;
-    void showCS(const std::set<int>& ids) const;
+    int choosePipe() const;
+    int chooseCS() const;
 
     std::set<int> allPipes() const;
     std::set<int> selectPipes() const;
@@ -51,4 +50,3 @@ public:
     void save() const;
     void load();
 };
-
