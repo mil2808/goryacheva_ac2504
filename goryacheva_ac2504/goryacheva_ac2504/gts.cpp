@@ -176,22 +176,32 @@ void GTS::changeRepair(const set<int>& ids)
     cout << "Done. Pipes changed: " << ids.size() << "\n";
 }
 
-void GTS::removePipe(int id)
+bool GTS::removePipe(int id)
 {
     Pipe& p = pipes.at(id);
     if (p.isConnected())
     {
-        cout << "Pipe " << id << " disconnected from CS " << p.getIn() << " -> CS " << p.getOut() << ".\n";
+        cout << "Pipe " << id << " is connected to CS " << p.getIn() << " -> CS " << p.getOut() << ".\n";
+
+        if (!inputyesno("Disconnect and delete this pipe?"))
+        {
+            cout << "Deletion cancelled.\n";
+            return false;
+        }
         p.disconnect();
+        cout << "Pipe disconnected.\n";
     }
     pipes.erase(id);
+    return true;
 }
 
 void GTS::removePipes(const set<int>& ids)
 {
+    int deleted = 0;
+
     for (int id : ids)
-        removePipe(id);
-    cout << "Done. Pipes deleted: " << ids.size() << "\n";
+        if (removePipe(id)) deleted++;
+    cout << "Done. Pipes deleted: " << deleted << "\n";
 }
 
 bool GTS::sortStations(vector<int>& order) const
@@ -199,27 +209,48 @@ bool GTS::sortStations(vector<int>& order) const
     unordered_map<int, vector<int>> graph;
     unordered_map<int, int> indegree;
 
+
+    for (const auto& item : stations)
+        indegree[item.first] = 0;
+
     for (const auto& item : pipes)
     {
         const Pipe& p = item.second;
         if (!p.isConnected()) continue;
+
         graph[p.getIn()].push_back(p.getOut());
-        indegree.emplace(p.getIn(), 0);
         indegree[p.getOut()]++;
+
     }
 
-    set<int> ready;
+    set<int> current_ready;
+
     for (const auto& item : indegree)
-        if (item.second == 0) ready.insert(item.first);
+    {
+        if (item.second == 0)
+            current_ready.insert(item.first);
+    }
 
     order.clear();
-    while (!ready.empty())
+
+    while (!current_ready.empty())
     {
-        int v = *ready.begin();
-        ready.erase(ready.begin());
-        order.push_back(v);
-        for (int next : graph[v])
-            if (--indegree[next] == 0) ready.insert(next);
+        set<int> next_ready;
+
+        for (int v : current_ready)
+        {
+            order.push_back(v);
+
+            for (int next : graph[v])
+            {
+                indegree[next]--;
+
+                if (indegree[next] == 0)
+                    next_ready.insert(next);
+            }
+        }
+
+        current_ready = next_ready;
     }
 
     return order.size() == indegree.size();
@@ -284,8 +315,8 @@ void GTS::deletePipe()
     int id = choosePipe();
     if (id == -1) return;
 
-    removePipe(id);
-    cout << "Pipe deleted.\n";
+    if (removePipe(id))
+        cout << "Pipe deleted.\n";
 }
 
 void GTS::deleteCS()
@@ -293,16 +324,34 @@ void GTS::deleteCS()
     int id = chooseCS();
     if (id == -1) return;
 
+    set<int> connected;
+
     for (auto& item : pipes)
     {
-        Pipe& p = item.second;
-        if (p.getIn() == id || p.getOut() == id)
+        const Pipe& p = item.second;
+        if (p.isConnected()&&
+            (p.getIn() == id || p.getOut() == id))
         {
-            cout << "Pipe " << item.first << " disconnected from CS " << p.getIn() << " -> CS " << p.getOut() << ".\n";
-            p.disconnect();
+            connected.insert(item.first);
         }
     }
 
+    if (!connected.empty())
+    {
+        cout << "CS is connected by pipes:\n";
+        showPipes(connected);
+
+        if (!inputyesno("Disconnect all these pipes and delete CS?"))
+        {
+            cout << "Deletion cancelled.\n";
+            return;
+        }
+        for (int pipe_id : connected)
+        {
+            pipes.at(pipe_id).disconnect();
+            cout << "Pipe " << pipe_id << " disconnected.\n";
+        }
+    }
     stations.erase(id);
     cout << "CS deleted.\n";
 }

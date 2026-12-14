@@ -24,7 +24,7 @@ void Pipe::input(int fixed_diam)
     id = next_id++;     
     name = inputstring("Name: ");
     length = inputdouble("Length in km: ");
-    diam = fixed_diam != 0 ? fixed_diam : inputDiam();
+    diam = fixed_diam != 0 ? fixed_diam : inputint("Diameter in mm: ", 1);
     repair = inputyesno("Is it under repair?");
 }
 

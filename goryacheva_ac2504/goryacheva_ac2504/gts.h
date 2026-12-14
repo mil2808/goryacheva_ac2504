@@ -24,7 +24,7 @@ private:
     std::set<int> chooseSubset(const std::set<int>& ids) const;
 
     void changeRepair(const std::set<int>& ids);
-    void removePipe(int id);
+    bool removePipe(int id);
     void removePipes(const std::set<int>& ids);
 
     bool sortStations(std::vector<int>& order) const;
